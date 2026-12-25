@@ -77,3 +77,17 @@ Hand-write them, generated from a field table so the seven follow one pattern.
 
 The serde golden, round-trip and sub-byte test files pass unchanged apart from the documented 127 → 100
 saturation. The consumer sweep builds the bundle on each consumer's pin.
+
+## Later change (v2.0.1)
+
+Checked again at cyrius 6.7.24, with one probe built on 6.7.18 and on 6.7.24:
+
+- **The unbounded key scan is fixed upstream** since 6.7.19 (CYRIUS-2026-0053): the text past the NUL reads 0 and
+  `{"pro` at the end of a page decodes to 0 instead of faulting.
+- **The numbers still wrap.** `18446744073709551615` reads -1, `12abc` reads 12, `1.9` reads 1, and an i8 field
+  given 256 or 300 stores 0 or 44.
+
+So the decision stands: going back to the derive would reopen the F-003 / F-008 class.
+
+The field tables became static storage at 2.0.1 (F-048). They were heap blocks built on first use, which an
+allocation scope (`alloc_push`, cyrius 6.7.19) could take back.

@@ -95,17 +95,17 @@ fn EdgeResourceOverrides_from_json(pairs) {
     return p;
 }
 # EdgeResourceOverrides_from_json_str's field table, built on first use.
-var _stik_ft_eovr = 0;
+var _stik_ft_eovr[7];
 # The field table naming EdgeResourceOverrides's members in layout order.
 fn _stik_ft_eovr_get() {
-    if (_stik_ft_eovr == 0) {
-        var ft = _stik_ft_new(3);
+    var ft = &_stik_ft_eovr;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "max_memory");
         _stik_ft_set(ft, 1, "max_cpu_time");
         _stik_ft_set(ft, 2, "max_agents");
-        _stik_ft_eovr = ft;
+        store64(ft, 3);
     }
-    return _stik_ft_eovr;
+    return ft;
 }
 # A new EdgeResourceOverrides (24 bytes) from the JSON text at C string `json`, read in one pass up
 # to its NUL terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A

@@ -68,6 +68,10 @@ only). Primary attack surfaces:
    when memory runs out, as it already does for a missing CSPRNG (exit 70).
    Before 1.12.3 that case was a write through address 0, a SIGSEGV on Linux.
    `scripts/oom-probe.sh` checks both paths under `prlimit` in CI.
+   Since 2.0.1 agnostik keeps no heap block of its own in a global from one
+   call to the next (F-048), so a consumer may take its heap back with
+   `alloc_push` / `alloc_reset`. Through 2.0.0 the JSON decoders and the
+   genesis-hash check could then read reused memory.
 5. **Secrets and the audit chain** (v2.0.0).
    - **Secrets:** `secret_matches` compares a presented credential with a stored `Secret` in time that depends
      only on the two lengths. An empty or destroyed secret matches nothing, so an unset key authenticates no one.
@@ -111,6 +115,7 @@ shell interpolation — verified by the `Security Scan` job in
 | 2026-10-28 | v1.12.2 CI pass (same report, second section): actions checkout v7 / upload-artifact v7 / download-artifact v8 / action-gh-release v3, the `ubuntu-26.04` runner, the `xxd`-free installer, a read-only CI token | No findings; GHSA-cxww-7g56-2vh6 (download-artifact < 4.1.3) is out of range | [`docs/audit/2026-10-28-audit.md`](docs/audit/2026-10-28-audit.md) |
 | 2026-10-28 | v1.12.3 P(-1) pass (same report, third section): full review of `src/`, from anuenue's unchecked-allocation report | F-028..F-047, all repaired: three MEDIUM (F-029 JSON parser differential, F-032 fail-open score validator, F-047 derived decoders' over-read), sixteen LOW, one INFO; v2.0.0 carries the items that need new API | [`docs/audit/2026-10-28-audit.md`](docs/audit/2026-10-28-audit.md) |
 | 2026-10-28 | v2.0.0 release pass (same report, fourth section): the accessor rename and derive, `_stik_json_int` as a Result, the seven items deferred from 1.12.3 (sandbox fields, set flags, `secret_matches`, the canonical audit encoding, the OTLP span kind, UTF-8 JSON, provider enums) | No new finding; the deferred items closed | [`docs/audit/2026-10-28-audit.md`](docs/audit/2026-10-28-audit.md) |
+| 2026-12-25 | v2.0.1 toolchain refresh (cyrius 6.7.18 → 6.7.24): advisories CYRIUS-2026-0051..0060 against agnostik's reach, silent 6.7.19–6.7.24 changes, re-vendored stdlib, syscall wrappers on every target | F-048 (MEDIUM): decoder tables and the genesis-hash `Str` were cached heap blocks that an allocation scope or `alloc_reset` could take back; fixed in 2.0.1 | [`docs/audit/2026-12-25-audit.md`](docs/audit/2026-12-25-audit.md) |
 
 **Cadence**: an audit pass runs at every minor cut and on demand if a
 CVE/0-day pattern surfaces in agnostik's input-handling paths or the cyrius

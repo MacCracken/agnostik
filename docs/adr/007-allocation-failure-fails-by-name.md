@@ -69,3 +69,9 @@ cannot start returning a `Result`.
   - `alloc_fail` drains the heap and checks that `version_new` exits 71 with the message.
   - `pb_huge_len` encodes a span whose name claims a length near i64 max and checks that the encoder exits 71.
 - **`tests/tcyr/test_v1123_hardening.tcyr`** covers the static error and `_stik_alloc`'s normal path.
+
+## Later change (v2.0.1)
+
+cyrius 6.7.23 inlines a body like `_stik_alloc`'s. Tried again on 6.7.24 (31 interleaved rounds on a busy host), it
+saves about 2 ns on `sandbox_config_default` and `token_usage_update`, and nothing measurable elsewhere. It is still
+not used: on a pin below 6.7.23 the compiler warns "#inline ignored" in every consumer's build.

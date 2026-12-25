@@ -211,11 +211,11 @@ fn AcceleratorFlags_from_json(pairs) {
     return p;
 }
 # AcceleratorFlags_from_json_str's field table, built on first use.
-var _stik_ft_aflags = 0;
+var _stik_ft_aflags[19];
 # The field table naming AcceleratorFlags's members in layout order.
 fn _stik_ft_aflags_get() {
-    if (_stik_ft_aflags == 0) {
-        var ft = _stik_ft_new(9);
+    var ft = &_stik_ft_aflags;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "cuda_available");
         _stik_ft_set(ft, 1, "rocm_available");
         _stik_ft_set(ft, 2, "metal_available");
@@ -225,9 +225,9 @@ fn _stik_ft_aflags_get() {
         _stik_ft_set(ft, 6, "sycl_available");
         _stik_ft_set(ft, 7, "openvino_available");
         _stik_ft_set(ft, 8, "directml_available");
-        _stik_ft_aflags = ft;
+        store64(ft, 9);
     }
-    return _stik_ft_aflags;
+    return ft;
 }
 # A new AcceleratorFlags (9 bytes) from the JSON text at C string `json`, read in one pass up to its
 # NUL terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A nonzero

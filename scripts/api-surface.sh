@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wraps cyrius_api_surface so the snapshot tracks only agnostik's
-# public-fn surface (~859 fns) — not stdlib platform peers (alloc_macos,
+# public-fn surface — not stdlib platform peers (alloc_macos,
 # syscalls_aarch64_linux, etc.) that vary by build environment.
 #
 # Usage:
@@ -16,7 +16,7 @@ trap 'rm -f "$LIVE" "$LIVE.agnostik"' EXIT
 
 # Modules under src/ — the agnostik public surface. Any new src/<name>.cyr
 # adds <name> to this list.
-AGNOSTIK_MODULES='^(agent|audit|classification|config|error|hardware|lib|llm|main|secrets|security|telemetry|types|validation)::'
+AGNOSTIK_MODULES='^(agent|audit|classification|config|error|hardware|lib|llm|main|proto|secrets|security|telemetry|types|validation)::'
 
 # `sort` collation differs by locale (Arch defaults to dictionary
 # order; ubuntu-latest CI defaults to byte order); pin LC_ALL=C in

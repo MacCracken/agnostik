@@ -427,8 +427,9 @@ fn _stik_pb_open(b, field_no) {
 
 # Close the nested message opened at `mark`: write its body length into the
 # placeholder. A body of 128 bytes or more needs a longer varint, so the body
-# is first shifted right by the extra bytes (copied from its end, since the
-# ranges overlap). Returns 0.
+# is first shifted right by the extra bytes, with the stdlib's memmove because
+# the ranges overlap (cyrius 6.7.19; before it, a backward byte loop here).
+# Returns 0.
 fn _stik_pb_close(b, mark) {
     var len = load64(b + 8);
     var body = len - mark;
@@ -444,11 +445,7 @@ fn _stik_pb_close(b, mark) {
     }
     _stik_pb_reserve(b, k - 1);
     var d = load64(b);
-    var i = body;
-    while (i > 0) {
-        i = i - 1;
-        store8(d + mark + k - 1 + i, load8(d + mark + i));
-    }
+    memmove(d + mark + k - 1, d + mark, body);
     var p = d + mark - 1;
     var v = body;
     var j = 0;

@@ -257,8 +257,10 @@ fn ref_varint_len(n) {
 }
 
 # A nested length that needs a longer varint shifts the body, at every level:
-# array { values { string_value: L bytes } } across the 1→2 and 2→3 byte
-# length boundaries, checked against a reference built independently.
+# array { values { string_value: L bytes } } across the 1→2, 2→3 and 3→4 byte
+# length boundaries, checked against a reference built independently. Each byte
+# of the string depends on its position, so a body shifted wrongly anywhere
+# differs from the reference.
 fn test_nested_length_widening() {
     var sizes = vec_new();
     var l = 120;
@@ -272,12 +274,19 @@ fn test_nested_length_widening() {
         l = l + 1;
     }
     vec_push(sizes, 300000);
+    vec_push(sizes, 2097140);  # both nested lengths still fit three bytes
+    vec_push(sizes, 2097146);  # the outer one needs a fourth
+    vec_push(sizes, 2097152);  # both do
     var good = 0;
     var i = 0;
     while (i < vec_len(sizes)) {
         var n = vec_get(sizes, i);
         var raw = alloc(n);
-        memset(raw, 120, n);
+        var j = 0;
+        while (j < n) {
+            store8(raw + j, 33 + j % 89);
+            j = j + 1;
+        }
         var arr = vec_new();
         vec_push(arr, any_string(str_new(raw, n)));
         var out = enc_av(any_array(arr));

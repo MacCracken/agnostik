@@ -2,6 +2,166 @@
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-25
+
+**A toolchain refresh with one repair.** cyrius `6.7.18` → **`6.7.24`**, and a memory-safety fix for what agnostik
+keeps between calls when a program takes its heap memory back (F-048). The API stays at 1,295 fns, and every encoder
+and decoder gives the same answers as 2.0.0. 28 test files, **2,612 assertions, 0 failures**, on x86_64 and aarch64;
+all five `[deps.agnostik]` consumers build and pass their tests against it.
+
+**The bundle now needs cyrius 6.7.19 or later**, because the OTLP encoders call the stdlib's `memmove`. A consumer on
+an older pin gets an "undefined function 'memmove'" warning on each build, and a build error once it calls an OTLP
+encoder. All five consumers pin 6.7.18 today, none calls an OTLP encoder, and the four that vendor
+`dist/agnostik.cyr` (anuenue, ark, kybernet, mela) see the warning until they move their pin.
+
+### Fixed — cached tables survive an allocation scope (F-048, MEDIUM)
+
+cyrius 6.7.19 added allocation scopes: between `alloc_push(al)` and `alloc_pop()` every `alloc()` is served from memory
+the caller takes back. agnostik kept eight heap blocks between calls, each built on first use: the field tables of the
+seven `T_from_json_str` decoders, and the genesis-hash `Str` of the audit chain.
+
+- **The bug:** when the first use fell inside a scope, the cached pointer outlived the memory. After the scope's reset
+  a decoder read its table (how many members to look for, and their names) from whatever the program had stored there.
+  With that memory cleared, all seven decoders returned zeros; with it filled with other bytes,
+  `TokenUsage_from_json_str` crashed. `integrity_is_genesis` answered 0 for a genuine genesis record, and every new
+  audit entry's `prev_hash` was the stale `Str`. `alloc_reset()` had the same effect on any cyrius version.
+- **The fix:** all eight are static storage, filled on first use. agnostik no longer keeps a heap block of its own in a
+  global from one call to the next.
+- **Reach:** no consumer opens a scope, and only kybernet's benchmark calls `alloc_reset()`.
+
+**Verified:** `tests/tcyr/test_v201_alloc_scope.tcyr` (30 assertions) makes the first use of all eight inside a scope,
+takes the memory back, reuses it and checks every field again, then does the same across `alloc_reset()`. On 2.0.0's
+source 18 of the 30 fail, all nine checks after each reset.
+
+### Changed — toolchain
+
+- **Pin:** `cyrius.cyml` `cyrius = "6.7.24"`. The release tarball verifies against the key pinned in
+  `scripts/ci-install-cyrius.sh`, and its `lib/` and the tools agnostik's builds use are byte-identical to the local
+  install.
+- **`lib/` re-vendored, `cyrius.lock` 41 → 40 files.** The seven `lib/unicode/` files are gone, since `bayan` 1.11.7
+  (it was 1.11.1) no longer includes them. `alloc_scope`, `chrono_tz`, `cpuid` and `mmap` are new. So are `test` and
+  `bench`: a `[test] stdlib` list in `cyrius.cyml` now declares them, so the lock covers the whole suite, and consumers
+  do not get them.
+- **The pin-move procedure changed again.** With the old `lib/` in place, both `cyrius lib sync` and `cyrius deps`
+  refused this move: each stops when `lib/` holds a changed file that it does not vendor itself. What works is to empty
+  `lib/` once `cyrius deps --verify` has passed on the old pin, then run `cyrius lib sync` and `cyrius deps`. A second
+  run from an empty `lib/` reproduces the lock byte for byte. CLAUDE.md says so.
+- **The OTLP length patch uses `memmove`.** Closing a nested message of 128 bytes or more shifts its body right by one
+  to four bytes. That was a byte-by-byte loop, written because the stdlib had no `memmove`; cyrius 6.7.19 shipped the
+  one agnostik proposed. The bytes written are the same, and the widening test now also crosses the 3 → 4 byte length
+  boundary (a body of 2 MiB) with position-dependent contents.
+
+Every silent change in 6.7.19–6.7.24 was checked against `src/`; the audit report below lists them. None changes an
+answer: apart from the two test files this release touches, every test file prints the same output on both pins.
+
+### Build
+
+`CYRIUS_DCE=1` sizes:
+
+| Target | 2.0.0 (6.7.18) | 2.0.1 (6.7.24) | Δ |
+|---|---:|---:|---:|
+| x86_64 | 487,368 B | **89,392 B** | -397,976 |
+| aarch64 | 1,568,592 B | **793,896 B** | -774,696 |
+| agnos | 487,856 B | **89,360 B** | -398,496 |
+| Windows | 1,546,240 B | **803,840 B** | -742,400 |
+| x86_64, plain | 1,368,008 B | 688,240 B | -679,768 |
+
+The whole fall is the toolchain's: 2.0.0's source, built on 6.7.24, gives the same five sizes. That source with
+`CYRIUS_DCE=1` on each pin:
+
+| cyrius | x86_64 | aarch64 | Windows | main change |
+|---|---:|---:|---:|---|
+| 6.7.18 | 487,368 B | 1,568,592 B | 1,546,240 B | |
+| 6.7.19 | 199,592 B | 1,473,312 B | 1,469,440 B | `bayan` no longer includes the Unicode tables |
+| 6.7.20 | 171,560 B | 1,138,208 B | 1,103,872 B | the compiler writes smaller code |
+| 6.7.21 | 89,384 B | 1,056,040 B | 1,047,552 B | DCE also drops string literals and globals that only dead code uses |
+| 6.7.22 | 89,384 B | 793,896 B | 803,328 B | `bayan`'s PDF code is a module of its own |
+| 6.7.23 | 89,392 B | 793,896 B | 804,352 B | |
+| 6.7.24 | 89,392 B | 793,896 B | 803,840 B | |
+
+The PDF split does nothing for the x86_64 build, where DCE had already removed that code. On aarch64 and Windows DCE
+overwrites dead code with NOPs and the file keeps the space.
+
+**A consumer that uses `unicode_*` or `bayan_pdf_*` fns through `bayan` must list `unicode` or `bayan-pdf`** in its own
+`[deps] stdlib` when it moves to 6.7.24. ark uses the first, through one of its libraries: its build fails at 6.7.24
+until `unicode` is listed.
+
+`dist/agnostik.cyr` is 405,123 B (404,647 B at 2.0.0); `dist/agnostik.deps` lists the same 13 leaves in a new order.
+
+### Performance
+
+**Paired gate** (`scripts/bench-paired.sh`, the one CI runs): 2.0.0 on its own pin against this tree, 21 interleaved
+rounds, per-row minimum of each round. **31 checked, 0 regressions, and no row is slower.** The machine was busy
+(1-minute load 64 on 16 CPUs), so read the paired ratios, not the nanoseconds.
+
+| benchmark | 2.0.0 (ns) | 2.0.1 (ns) | paired Δ | rounds slower |
+|---|---:|---:|---:|---:|
+| `otlp_traces_request` | 51,415 | 18,750 | -61.8% | 0/21 |
+| `accel_flags_to_json` | 3,596 | 1,506 | -56.0% | 0/21 |
+| `histogram_otlp` | 6,044 | 2,973 | -51.7% | 0/21 |
+| `accel_flags_from_json` | 2,074 | 1,011 | -51.0% | 0/21 |
+| `span_otlp_full` | 10,429 | 4,829 | -50.4% | 0/21 |
+| `token_usage_to_json` | 1,989 | 1,020 | -50.4% | 0/21 |
+| `agent_stats_to_json` | 1,587 | 810 | -49.6% | 0/21 |
+| `token_usage_from_json` | 1,134 | 584 | -48.7% | 0/21 |
+| `injection_scores_from_json` | 962 | 492 | -48.6% | 0/21 |
+| `agent_stats_from_json` | 790 | 416 | -48.0% | 0/21 |
+| `resource_limits_to_json` | 2,191 | 1,142 | -46.9% | 0/21 |
+| `resource_limits_from_json` | 1,239 | 652 | -46.0% | 0/21 |
+| `log_record_otlp` | 3,620 | 2,141 | -45.5% | 1/21 |
+| `injection_scores_to_json` | 1,804 | 1,080 | -42.9% | 0/21 |
+| `span_otlp_min` | 1,616 | 856 | -40.8% | 0/21 |
+| `metric_otlp_sum` | 4,218 | 2,656 | -40.4% | 0/21 |
+| `message_build_3turn` | 1,060 | 577 | -39.3% | 0/21 |
+| `sandbox_config_default` | 58 | 40 | -36.6% | 3/21 |
+| `accelerator_device_full` | 276 | 169 | -35.9% | 1/21 |
+| `token_usage_update` | 71 | 43 | -35.6% | 2/21 |
+| `inference_request_full` | 1,114 | 693 | -29.2% | 4/21 |
+| `version_roundtrip` | 384 | 344 | -23.8% | 2/21 |
+| `version_to_str` | 257 | 179 | -23.1% | 3/21 |
+| `agent_id_roundtrip` | 1,967 | 1,652 | -18.5% | 0/21 |
+| `traceparent_format` | 3,460 | 2,893 | -15.0% | 0/21 |
+| `agent_id_to_str` | 1,345 | 1,177 | -9.7% | 1/21 |
+| `audit_entry_full` | 2,340 | 2,160 | -7.6% | 7/21 |
+| `agent_id_new` | 965 | 939 | -2.3% | 8/21 |
+| `trace_context_new` | 2,035 | 1,978 | -2.0% | 9/21 |
+| `security_context_full` | 1,288 | 1,341 | -1.4% | 8/21 |
+| `trace_context_child` | 998 | 994 | -0.8% | 9/21 |
+
+**What is agnostik's own.** 2.0.0's source against this one, both on 6.7.24, 41 interleaved rounds:
+`otlp_traces_request` -33.2% and `histogram_otlp` -26.2%, from `memmove`. Every other row is within ±3.1%, which this
+load does not resolve. The rest of the table is the toolchain's.
+
+**The release gate could not judge this release.** `scripts/bench-regression.sh` compares one run with a baseline
+taken on a quiet host (load 0.07). At load 64 it reports 13 of 31 rows over the threshold, and 2.0.0's unchanged tree,
+run twice at load 72, reports 28 and 26. No row is appended to `docs/benchmarks/history.csv`; the baseline there is
+still 2.0.0's. The maintainer accepted the paired gate in its place for this release alone (2026-12-25). The run on a
+quiet host, and its rows in `history.csv`, are still owed.
+
+### Security
+
+The pre-release pass is recorded in [`docs/audit/2026-12-25-audit.md`](docs/audit/2026-12-25-audit.md). **One finding,
+F-048 (MEDIUM), fixed above.**
+- **Advisories:** CYRIUS-2026-0051..0060 were checked against agnostik's reach. Some matter to a consumer:
+  - **0053, 0054 and 0057, `#derive(Serialize)` decoders.** agnostik has derived none since 1.12.3. A consumer that
+    derives its own gets the fixes for an over-read, an endless loop (both 6.7.19) and unbounded recursion (6.7.21) by
+    moving its pin.
+  - **0059, set-id programs started with closed standard descriptors.** It is in every Linux executable's entry code, so
+    a consumer installed set-uid needs to be rebuilt on 6.7.22 or later.
+- **`#derive(Serialize)` still wraps numbers** at 6.7.24, so the hand-written serde stays (ADR-008).
+
+### Documentation
+
+- **Corrected toolchain facts** in CLAUDE.md, CONTRIBUTING.md and state.md: the pin-move steps; `break` in a loop with
+  `var` declarations compiles correctly (the rule stays as house style); there is no limit on initialized globals since
+  cyrius 6.6.9; what `#derive(Serialize)` still gets wrong; `#inline` would take the allocation helper since 6.7.23, and
+  is still not used (ADR-007).
+- **DCE on Windows and aarch64:** state.md said, as 1.12.1's entry does, that a Windows `CYRIUS_DCE=1` build is
+  byte-identical to a plain one. At 6.7.18 the two have the same size, but the dead code is overwritten in one of them;
+  since 6.7.21 the DCE build is also smaller, on both targets.
+- **Corrected counts:** `MemoryType` has 14 members since 2.0.0 (README and the architecture overview said 12), and the
+  consumer table in state.md lists every consumer on 2.0.0.
+
 ## [2.0.0] - 2026-10-28
 
 **v2.0.0**, the major that batches the breaking changes. It brings:

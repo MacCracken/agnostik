@@ -61,8 +61,9 @@
 - All public enums must have `*_name(t)` (string representation). Roundtrip
   (`*_parse(s)`) where the value is parsed from external input.
 - **Serde is hand-written** (per [ADR-008](docs/adr/008-value-struct-serde-is-hand-written.md), which
-  superseded ADR-002 at 1.12.3). Do not add `#derive(Serialize)`: its generated `_from_json_str` scans past the
-  end of truncated input and its decoders wrap out-of-range numbers.
+  superseded ADR-002 at 1.12.3). Do not add `#derive(Serialize)`: its generated decoders wrap out-of-range numbers
+  and read `12abc` as 12, and on a cyrius pin below 6.7.19 its `_from_json_str` scans past the end of truncated
+  input.
   - An all-int struct follows the seven in `src/` (`TokenUsage` is one): `_to_json` writes one literal per member;
     `_from_json_str` reads in one pass through `_stik_json_read_fields` and a field table; `_from_json(pairs)`
     reads through `_stik_json_pair_int`.
@@ -87,9 +88,11 @@
   ([ADR-007](docs/adr/007-allocation-failure-fails-by-name.md)). It names an allocation failure and exits 71
   instead of returning 0 for the next store to write through. `scripts/oom-probe.sh` checks the failure paths under
   `prlimit`.
-- Keep comments outside a struct body. Through 1.12.2 seven structs carried `#derive(Serialize)`, whose codegen
-  below cyrius 6.6.7 read a `#` inside the body as a field name; consumers compile `dist/agnostik.cyr` under
-  their own pins (see
+- Keep no heap block of agnostik's own in a global between calls: a cached table or `Str` goes in a module-scope array
+  filled on first use, because a consumer can take the heap's memory back (`alloc_push`, `alloc_reset`).
+- Keep comments outside a struct body (house style). It began as a workaround: through 1.12.2 seven structs carried
+  `#derive(Serialize)`, whose codegen below cyrius 6.6.7 read a `#` inside the body as a field name. No struct
+  derives `Serialize` any more, and every declared consumer pins 6.7.18 or later (see
   [`docs/development/issues/archive/cyrius-derive-comments-in-struct-body-2026-05-10.md`](docs/development/issues/archive/cyrius-derive-comments-in-struct-body-2026-05-10.md)).
 
 ## Adding New Types

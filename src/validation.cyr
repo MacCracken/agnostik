@@ -93,19 +93,19 @@ fn InjectionScores_from_json(pairs) {
     return p;
 }
 # InjectionScores_from_json_str's field table, built on first use.
-var _stik_ft_iscores = 0;
+var _stik_ft_iscores[11];
 # The field table naming InjectionScores's members in layout order.
 fn _stik_ft_iscores_get() {
-    if (_stik_ft_iscores == 0) {
-        var ft = _stik_ft_new(5);
+    var ft = &_stik_ft_iscores;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "sql");
         _stik_ft_set(ft, 1, "xss");
         _stik_ft_set(ft, 2, "command");
         _stik_ft_set(ft, 3, "path_traversal");
         _stik_ft_set(ft, 4, "prompt_injection");
-        _stik_ft_iscores = ft;
+        store64(ft, 5);
     }
-    return _stik_ft_iscores;
+    return ft;
 }
 # A new InjectionScores (5 bytes) from the JSON text at C string `json`, read in one pass up to its
 # NUL terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A member is

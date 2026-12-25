@@ -85,20 +85,20 @@ fn ResourceLimits_from_json(pairs) {
     return p;
 }
 # ResourceLimits_from_json_str's field table, built on first use.
-var _stik_ft_rlimits = 0;
+var _stik_ft_rlimits[13];
 # The field table naming ResourceLimits's members in layout order.
 fn _stik_ft_rlimits_get() {
-    if (_stik_ft_rlimits == 0) {
-        var ft = _stik_ft_new(6);
+    var ft = &_stik_ft_rlimits;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "max_memory");
         _stik_ft_set(ft, 1, "max_cpu_time");
         _stik_ft_set(ft, 2, "max_fds");
         _stik_ft_set(ft, 3, "max_procs");
         _stik_ft_set(ft, 4, "max_disk");
         _stik_ft_set(ft, 5, "net_bw");
-        _stik_ft_rlimits = ft;
+        store64(ft, 6);
     }
-    return _stik_ft_rlimits;
+    return ft;
 }
 # A new ResourceLimits (48 bytes) from the JSON text at C string `json`, read in one pass up to its
 # NUL terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A missing
@@ -193,18 +193,18 @@ fn ResourceUsage_from_json(pairs) {
     return p;
 }
 # ResourceUsage_from_json_str's field table, built on first use.
-var _stik_ft_rusage = 0;
+var _stik_ft_rusage[9];
 # The field table naming ResourceUsage's members in layout order.
 fn _stik_ft_rusage_get() {
-    if (_stik_ft_rusage == 0) {
-        var ft = _stik_ft_new(4);
+    var ft = &_stik_ft_rusage;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "mem_used");
         _stik_ft_set(ft, 1, "cpu_used");
         _stik_ft_set(ft, 2, "fds_used");
         _stik_ft_set(ft, 3, "procs_used");
-        _stik_ft_rusage = ft;
+        store64(ft, 4);
     }
-    return _stik_ft_rusage;
+    return ft;
 }
 # A new ResourceUsage (32 bytes) from the JSON text at C string `json`, read in one pass up to its
 # NUL terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A missing
@@ -563,17 +563,17 @@ fn AgentStats_from_json(pairs) {
     return p;
 }
 # AgentStats_from_json_str's field table, built on first use.
-var _stik_ft_astats = 0;
+var _stik_ft_astats[7];
 # The field table naming AgentStats's members in layout order.
 fn _stik_ft_astats_get() {
-    if (_stik_ft_astats == 0) {
-        var ft = _stik_ft_new(3);
+    var ft = &_stik_ft_astats;
+    if (load64(ft) == 0) {
         _stik_ft_set(ft, 0, "total_requests");
         _stik_ft_set(ft, 1, "total_tokens");
         _stik_ft_set(ft, 2, "uptime_seconds");
-        _stik_ft_astats = ft;
+        store64(ft, 3);
     }
-    return _stik_ft_astats;
+    return ft;
 }
 # A new AgentStats (24 bytes) from the JSON text at C string `json`, read in one pass up to its NUL
 # terminator and never past it. 0 when `json` is 0 or the text is not a JSON object. A missing

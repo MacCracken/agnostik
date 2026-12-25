@@ -434,14 +434,14 @@ fn _stik_json_str(src: Str, key: Str) {
 # closing quote with no bound, so truncated text read past its end (or
 # segfaulted), and both generated decoders wrapped numbers outside i64.
 
-# A field table for _stik_json_read_fields: `n` member names as
-# [n, name0, len0, name1, len1, ...], filled with _stik_ft_set. Each struct
-# builds its table once and keeps it.
-fn _stik_ft_new(n) {
-    var ft = _stik_alloc(8 + n * 16);
-    store64(ft, n);
-    return ft;
-}
+# A field table for _stik_json_read_fields is [n, name0, len0, name1, len1, ...]:
+# a module-scope array of 1 + 2n words per struct, whose _stik_ft_<struct>_get
+# fills the entries on first use and stores `n` last, so 0 means not filled yet.
+# The tables are static storage since 2.0.1 (F-048). They were heap blocks, and a
+# global must not keep one from one call to the next: an open allocation scope
+# (alloc_push, cyrius 6.7.19) serves alloc() from memory the caller takes back,
+# and alloc_reset() rewinds the heap.
+
 # Set entry `i` of field table `ft` to C string `name`. Returns 0.
 fn _stik_ft_set(ft, i, name) {
     store64(ft + 8 + i * 16, name);

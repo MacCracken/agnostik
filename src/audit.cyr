@@ -52,22 +52,27 @@ fn audit_result_parse(s: Str) {
     return stik_err_invalid_argument(str_from("unknown AuditResult name"));
 }
 var GENESIS_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
-# Lazily build the genesis-hash Str once. audit_entry_new and
-# integrity_is_genesis run on the per-event hot path; re-wrapping the
-# 64-char constant via str_from on every call cost a strlen + 16-byte
-# alloc each time. Cache the wrapper (the underlying bytes are constant).
+# The genesis hash as a Str, one instance for the whole process. audit_entry_new
+# and integrity_is_genesis run on the per-event hot path, where re-wrapping the
+# 64-char constant via str_from would cost a strlen and a 16-byte alloc each time.
+# Its header is static storage since 2.0.1 (F-048): it was a heap block, so when the
+# first audit entry was made inside an allocation scope (alloc_push), every later
+# genesis record pointed into memory the scope had given back.
 # Since 1.12.3 (F-037) it is built from its own literal, not from
 # GENESIS_HASH, and the cache is _stik_-prefixed: globals of the same name merge
 # across libraries with no diagnostic, so a consumer's own `var GENESIS_HASH`
 # (or `_genesis_hash_str`) silently replaced agnostik's and made
 # integrity_is_genesis answer 0 for a genuine genesis record. GENESIS_HASH stays
 # exported, with the same 64 '0' characters.
-var _stik_genesis_hash_str = 0;
+var _stik_genesis_hash_str[2];
+# The Str above, its two words filled on first use: the literal, then its length.
 fn _stik_genesis_hash_cached() {
-    if (_stik_genesis_hash_str == 0) {
-        _stik_genesis_hash_str = str_from("0000000000000000000000000000000000000000000000000000000000000000");
+    if (load64(&_stik_genesis_hash_str) == 0) {
+        var h = "0000000000000000000000000000000000000000000000000000000000000000";
+        store64(&_stik_genesis_hash_str + 8, strlen(h));
+        store64(&_stik_genesis_hash_str, h);
     }
-    return _stik_genesis_hash_str;
+    return &_stik_genesis_hash_str;
 }
 # A copy of Str `s` in fresh memory: its own NUL-terminated buffer and header.
 # 0 for a 0 Str, and an empty Str for one with a negative length. Returns the

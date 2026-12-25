@@ -1,0 +1,134 @@
+# test_v201_alloc_scope.tcyr — F-048: nothing of its own that agnostik keeps
+# between calls may sit in memory an allocation scope takes back.
+#
+# cyrius 6.7.19 added alloc_push(al) / alloc_pop(), which route every alloc() to
+# an Allocator the caller resets. Through 2.0.0 the seven T_from_json_str field
+# tables and the genesis-hash Str were heap blocks built on first use and kept in
+# globals. When that first use fell inside a scope, the globals pointed into
+# memory the scope's reset gave back, and every later decode read whatever the
+# program had stored there. Both are static storage now.
+include "lib/syscalls.cyr"
+include "lib/string.cyr"
+include "lib/alloc.cyr"
+include "lib/fmt.cyr"
+include "lib/str.cyr"
+include "lib/vec.cyr"
+include "lib/hashmap.cyr"
+include "lib/tagged.cyr"
+include "lib/fnptr.cyr"
+include "lib/trait.cyr"
+include "lib/assert.cyr"
+include "src/lib.cyr"
+
+# One JSON text per value struct, its members holding 11, 12, 13, ... in layout
+# order (the flags hold 1 and 0 alternately). The names are written out here, not
+# read from the tables under test.
+var RL_JSON = "{\"max_memory\":11,\"max_cpu_time\":12,\"max_fds\":13,\"max_procs\":14,\"max_disk\":15,\"net_bw\":16}";
+var RU_JSON = "{\"mem_used\":11,\"cpu_used\":12,\"fds_used\":13,\"procs_used\":14}";
+var AS_JSON = "{\"total_requests\":11,\"total_tokens\":12,\"uptime_seconds\":13}";
+var EO_JSON = "{\"max_memory\":11,\"max_cpu_time\":12,\"max_agents\":13}";
+var TU_JSON_1 = "{\"prompt_tok\":11,\"completion_tok\":12,\"total_tok\":13,";
+var TU_JSON_2 = "\"cache_create_tok\":14,\"cache_read_tok\":15}";
+var IS_JSON = "{\"sql\":11,\"xss\":12,\"command\":13,\"path_traversal\":14,\"prompt_injection\":15}";
+var AF_JSON_1 = "{\"cuda_available\":1,\"rocm_available\":0,\"metal_available\":1,\"vulkan_available\":0,";
+var AF_JSON_2 = "\"oneapi_available\":1,\"tpu_available\":0,\"sycl_available\":1,";
+var AF_JSON_3 = "\"openvino_available\":0,\"directml_available\":1}";
+var GENESIS_64 = "0000000000000000000000000000000000000000000000000000000000000000";
+
+# The C strings `a`, `b` and `c` joined into one.
+fn join3(a, b, c) {
+    var sb = str_builder_new();
+    str_builder_add_cstr(sb, a);
+    str_builder_add_cstr(sb, b);
+    str_builder_add_cstr(sb, c);
+    return str_data(str_builder_build(sb));
+}
+# 1 when the `n` i64 slots at `p` hold 11, 12, 13, ...
+fn slots_count_up(p, n) {
+    var ok = 1;
+    var i = 0;
+    while (i < n) {
+        if (load64(p + i * 8) != 11 + i) { ok = 0; }
+        i = i + 1;
+    }
+    return ok;
+}
+# 1 when the five i8 scores at `p` hold 11..15.
+fn scores_count_up(p) {
+    var ok = 1;
+    var i = 0;
+    while (i < 5) {
+        if (load8(p + i) != 11 + i) { ok = 0; }
+        i = i + 1;
+    }
+    return ok;
+}
+# 1 when the nine i8 flags at `p` alternate 1, 0, 1, ...
+fn flags_alternate(p) {
+    var ok = 1;
+    var i = 0;
+    while (i < 9) {
+        if (load8(p + i) != 1 - (i & 1)) { ok = 0; }
+        i = i + 1;
+    }
+    return ok;
+}
+
+# Decode every value struct and check every field, then check the genesis hash.
+# The assertions are the same each time, so `when` is printed first.
+fn check_all(when) {
+    println(when);
+    var tu = join3(TU_JSON_1, TU_JSON_2, "");
+    var af = join3(AF_JSON_1, AF_JSON_2, AF_JSON_3);
+    assert(slots_count_up(ResourceLimits_from_json_str(RL_JSON), 6) == 1, "ResourceLimits decodes every member");
+    assert(slots_count_up(ResourceUsage_from_json_str(RU_JSON), 4) == 1, "ResourceUsage decodes every member");
+    assert(slots_count_up(AgentStats_from_json_str(AS_JSON), 3) == 1, "AgentStats decodes every member");
+    assert(slots_count_up(EdgeResourceOverrides_from_json_str(EO_JSON), 3) == 1,
+      "EdgeResourceOverrides decodes every member");
+    assert(slots_count_up(TokenUsage_from_json_str(tu), 5) == 1, "TokenUsage decodes every member");
+    assert(scores_count_up(InjectionScores_from_json_str(IS_JSON)) == 1, "InjectionScores decodes every member");
+    assert(flags_alternate(AcceleratorFlags_from_json_str(af)) == 1, "AcceleratorFlags decodes every member");
+    var g = integrity_fields_genesis(str_from("sig"));
+    assert(str_eq_cstr(IntegrityFields_prev_hash(g), GENESIS_64) == 1, "a genesis record holds 64 zeros");
+    var other = integrity_fields_new(version_new(1, 0, 0), str_from("sig"), str_from(GENESIS_64));
+    assert(integrity_is_genesis(other) == 1, "a rebuilt genesis record is recognised");
+    return 0;
+}
+
+# The first use of every table falls inside a scope. Its memory is then given
+# back and reused, and everything is decoded again outside it.
+fn test_first_use_inside_a_scope() {
+    var al = arena_allocator(65536);
+    assert(alloc_push(al) == 0, "the scope opens");
+    check_all("  inside the scope");
+    var held = alloc_scope_used();
+    assert(held > 0, "the scope served the decodes");
+    assert(alloc_pop() == 0, "the scope closes");
+    reset_via(al);
+    # Take the same bytes again and clear them: a stale table would name no
+    # members, and a stale genesis Str would be empty.
+    alloc_push(al);
+    var again = alloc(held);
+    memset(again, 0, held);
+    alloc_pop();
+    check_all("  after the scope's memory was reused");
+    return 0;
+}
+
+# alloc_reset() rewinds the global heap, tables and all, in the same way. Runs
+# last: the pointers this program held before it are gone.
+fn test_after_alloc_reset() {
+    alloc_reset();
+    var over = alloc(65536);
+    memset(over, 0, 65536);
+    check_all("  after alloc_reset");
+    return 0;
+}
+
+# Test-file entry: runs both tests and returns the assertion summary.
+fn main() {
+    println("--- F-048: the cached tables and genesis hash survive a scope and a reset ---");
+    test_first_use_inside_a_scope();
+    test_after_alloc_reset();
+    return assert_summary();
+}

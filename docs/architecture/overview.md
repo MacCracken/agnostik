@@ -64,15 +64,15 @@ agnostik (Cyrius)
 ├── src/validation.cyr — ValidationResult, ValidationWarning, ValidationSeverity,
 │                        InjectionScores (5 i8 fields — v1.1.1 sub-byte widths)
 └── src/hardware.cyr   — AcceleratorDevice, DeviceFamily, DeviceVendor (9),
-                         DeviceHealth, MemoryType (12),
+                         DeviceHealth, MemoryType (14),
                          AcceleratorFlags (9 i8 fields — v1.1.1 sub-byte widths),
                          AcceleratorSummary (by_family, by_vendor)
 ```
 
 ## Library Dependencies
 
-Auto-resolved into `lib/` by `cyrius deps` from the `[deps] stdlib` block in
-`cyrius.cyml`:
+Vendored into `lib/` by `cyrius lib sync` and `cyrius deps` from the `[deps] stdlib`
+block in `cyrius.cyml`:
 
 ```
 lib/syscalls.cyr   — Linux syscall wrappers (arch-dispatched x86_64 / aarch64)
@@ -86,13 +86,14 @@ lib/tagged.cyr     — Tagged unions (transitively pulls lib/result.cyr)
 lib/result.cyr     — Result<T, E> (added to deps in v1.0.2)
 lib/fnptr.cyr      — Function-pointer dispatch (inline asm)
 lib/trait.cyr      — Trait objects (vtable + data fat pointers)
-lib/assert.cyr     — Test assertions (transitive via lib/test.cyr)
+lib/assert.cyr     — Test assertions
 lib/io.cyr         — File I/O (open, read, write, close, getenv)
-lib/json.cyr       — Minimal JSON parser and builder
+lib/bayan.cyr      — Data formats; the value structs read its JSON pairs (ADR-008)
 lib/chrono.cyr     — clock_now_ns() etc. (added to deps in v1.0.2)
 ```
 
-Test files additionally include `lib/test.cyr` (table-driven `test_each` —
+Test files additionally include `lib/test.cyr`, which `[test] stdlib` declares with
+`lib/bench.cyr` since v2.0.1 (table-driven `test_each` —
 adopted in v1.0.5 for the F-005 / F-010 audit-regression clusters and in
 v1.0.7 / v1.1.0 / v1.1.1 / v1.1.2 / v1.2.0 feature-coverage files).
 

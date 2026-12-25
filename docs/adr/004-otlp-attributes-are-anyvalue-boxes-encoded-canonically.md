@@ -77,7 +77,8 @@ v1.10.0 completes the OTLP encoders: Span attributes, events and links, plus `Lo
 - `Span_to_otlp_proto`'s status bytes change (field 1 → 3). That is the fix, and no consumer calls the fn.
 - The private `_stik_proto_*` str_builder helpers are gone, replaced by `_stik_pb_*`. They were never public API.
 - The in-place shift is a hand-written backward copy, because the stdlib has no `memmove`. A cyrius proposal for
-  one is filed (`cyrius/docs/development/proposals/2026-10-14-memmove.md`).
+  one is filed (`cyrius/docs/development/proposals/2026-10-14-memmove.md`). *Since 2.0.1 it is the stdlib's
+  `memmove`; see the last section.*
 
 ## Verification
 
@@ -101,3 +102,9 @@ v1.10.0 completes the OTLP encoders: Span attributes, events and links, plus `Lo
 
   Against the released 1.9.0 encoder, the minimal span's median falls from 735 ns to 477 ns (7 interleaved rounds,
   faster in all 7).
+
+## Later change (v2.0.1)
+
+cyrius 6.7.19 shipped the proposed `memmove`, and `_stik_pb_close` calls it in place of the byte loop. The bytes
+written are the same. The bundle therefore needs cyrius 6.7.19 or later: on an older pin a consumer's build warns
+that `memmove` is undefined, and refuses to link once the consumer calls an OTLP encoder.

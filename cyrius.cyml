@@ -5,7 +5,7 @@ description = "Shared types and domain primitives for AGNOS"
 license = "GPL-3.0-only"
 repository = "https://github.com/MacCracken/agnostik"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 
 [build]
 entry = "src/main.cyr"
@@ -50,4 +50,13 @@ stdlib = [
     "io",
     "bayan",
     "chrono",
+]
+
+# Stdlib modules only the tests and the benchmark include. Listing them here
+# vendors them into lib/ and puts them in cyrius.lock, so the suite is covered
+# by the lock without giving consumers two more modules.
+[test]
+stdlib = [
+    "test",
+    "bench",
 ]

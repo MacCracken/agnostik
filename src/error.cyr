@@ -31,9 +31,10 @@ enum AgnostikErrorCode {
 # (EX_OSERR) instead, so the failure is named and never writes through 0. A size
 # <= 0 counts as a failure too: it means the caller's size arithmetic went
 # wrong, and a minimum-size block handed back would turn that into a heap
-# overflow. agnostik_err_new is the one exception (see _stik_err_oom). It cannot
-# be #inline (the compiler refuses a body with control flow); the extra call
-# costs the smallest benchmark rows a few ns.
+# overflow. agnostik_err_new is the one exception (see _stik_err_oom). It is a
+# plain fn, which costs the smallest benchmark rows a few ns: #inline takes a body
+# like this one only since cyrius 6.7.23, and an older pin warns "#inline ignored"
+# in every consumer's build.
 fn _stik_alloc(n) {
     var p = alloc(n);
     if (p != 0) { return p; }

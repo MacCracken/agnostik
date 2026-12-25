@@ -2,12 +2,12 @@
 
 ## Status
 
-**v2.0.0** is the most recent stable release, on Cyrius `6.7.18`: the major that renamed every accessor to
-`<Struct>_<field>` (ADR-009, mapped one-to-one in [`../migration/2.0.0-renames.tsv`](../migration/2.0.0-renames.tsv))
-and closed the seven items deferred from 1.12.3. It has 12 modules plus `src/proto.cyr` (the protobuf writer
-behind the OTLP encoders, and the UTF-8 rule the JSON writers share), 1,295 public fns (every fn documented), and
-2,582 test assertions across 27 `.tcyr` files, passing on x86_64-linux and on aarch64 under `qemu-aarch64`.
-There are 31 benchmarks and no external dependencies.
+**v2.0.1** is the most recent stable release, on Cyrius `6.7.24`: a toolchain refresh with one repair (F-048). It
+follows v2.0.0, the major that renamed every accessor to `<Struct>_<field>` (ADR-009, mapped one-to-one in
+[`../migration/2.0.0-renames.tsv`](../migration/2.0.0-renames.tsv)) and closed the seven items deferred from 1.12.3. It
+has 12 modules plus `src/proto.cyr` (the protobuf writer behind the OTLP encoders, and the UTF-8 rule the JSON
+writers share), 1,295 public fns (every fn documented), and 2,612 test assertions across 28 `.tcyr` files, passing on
+x86_64-linux and on aarch64 under `qemu-aarch64`. There are 31 benchmarks and no external dependencies.
 Five repos declare `[deps.agnostik]` (aegis, anuenue, ark, kybernet, mela), and
 `scripts/consumer-sweep.sh` builds and tests all of them against the working
 tree before each release. CI runs the suite on x86_64 and on aarch64 (under
@@ -15,9 +15,8 @@ tree before each release. CI runs the suite on x86_64 and on aarch64 (under
 
 Live numbers are in [`state.md`](state.md). Release history is in
 [`../../CHANGELOG.md`](../../CHANGELOG.md). The most recent audit is
-[`../audit/2026-10-28-audit.md`](../audit/2026-10-28-audit.md) (the v1.12.1 toolchain refresh, the v1.12.2 CI
-pass, the v1.12.3 P(-1) pass and the v2.0.0 release pass); the one before it,
-[`../audit/2026-10-14-audit.md`](../audit/2026-10-14-audit.md), holds the 1.6.5 and v1.7.0 through v1.12.0 passes.
+[`../audit/2026-12-25-audit.md`](../audit/2026-12-25-audit.md) (the v2.0.1 toolchain refresh); the one before it,
+[`../audit/2026-10-28-audit.md`](../audit/2026-10-28-audit.md), holds the v1.12.1 through v2.0.0 passes.
 
 Every item below is pinned to a release. Shipped work leaves this file for the
 CHANGELOG: if work is worth doing, it has a slot, and once it ships it is no

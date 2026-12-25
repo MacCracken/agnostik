@@ -217,11 +217,12 @@ fn tier(label) {
     return 0;
 }
 # Batch sizes (1.6.3): each row's window, batch x per-op time, is sized to
-# about 1 ms or more. Since cyrius 6.6.5, lib/bench.cyr counts a window toward
-# min/max only if it clears 100 x (clock floor + tick). That is ~225 us on the
-# reference host and up to ~455 us on the Linux CI hosts bench.cyr documents.
-# A row whose windows sat near that bar counted only its slow ones, so it could
-# print a min above its avg. 5 rounds, not 10, hold peak RSS near 126 MB: the
+# about 1 ms or more. lib/bench.cyr prints a row's own min/max only if its
+# windows clear 100 x (clock floor + tick), judged for the whole row by op count
+# since cyrius 6.6.9. That bar is ~225 us on the reference host and up to ~455 us
+# on the Linux CI hosts bench.cyr documents. (From 6.6.5 to 6.6.8 each window was
+# judged by its own time, so a row near the bar counted only its slow windows and
+# could print a min above its avg.) 5 rounds, not 10, hold peak RSS near 126 MB: the
 # bump allocator never frees, and the fastest rows now run 250,000 iterations.
 # The gate reads avg only; an interleaved A/B of the old and new sizes put 23 of
 # 25 rows within 5%, the other two being 2-3 ns moves on 25-30 ns ops.
